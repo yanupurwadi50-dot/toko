@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katalog Pilihan — Affiliate Marketplace</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-500 selection:text-white flex flex-col min-h-screen">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header / Navbar -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-4">
+                <!-- Logo / Brand Name -->
+                <div class="flex items-center gap-2.5 cursor-pointer shrink-0" onclick="resetFilters()">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+                        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span id="store-title" class="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 block leading-none">TokoKurasi</span>
+                        <span class="text-[11px] font-medium text-brand-600 tracking-wide uppercase">Rekomendasi Terbaik</span>
+                    </div>
+                </div>
+
+                <!-- Search Bar (Desktop & Tablet) -->
+                <div class="hidden md:flex flex-1 max-w-xl mx-4">
+                    <div class="relative w-full">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </div>
+                        <input type="text" id="search-input" placeholder="Cari produk, merek, atau kategori..." 
+                            class="w-full pl-10 pr-4 py-2 bg-slate-100/80 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                        <button id="clear-search" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <!-- Real-time status indicator -->
+                    <div id="db-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-xs font-medium text-emerald-700" title="Status koneksi database Supabase">
+                        <span id="db-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="db-status-text">Live Katalog</span>
+                    </div>
+
+                    <!-- Admin Controls (Hidden by default until Admin logs in) -->
+                    <div id="admin-header-controls" class="hidden items-center gap-2">
+                        <button onclick="openProductModal()" class="inline-flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-semibold rounded-xl shadow-sm transition-all cursor-pointer">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-brand-400"></i>
+                            <span class="hidden sm:inline">Tambah Produk</span>
+                            <span class="sm:hidden">Tambah</span>
+                        </button>
+                        <button onclick="logoutAdmin()" class="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl transition-all" title="Keluar dari Mode Admin">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Search Bar -->
+            <div class="pb-3 md:hidden">
+                <div class="relative w-full">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </div>
+                    <input type="text" id="search-input-mobile" placeholder="Cari produk impianmu..." 
+                        class="w-full pl-10 pr-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Setup Warning Banner (Muncul otomatis jika URL/Key Supabase belum diisi) -->
+        <div id="supabase-setup-banner" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div class="flex items-start gap-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6 text-amber-600 shrink-0 mt-0.5"></i>
+                <div>
+                    <h3 class="font-bold text-sm">Mode Demo Lokal Aktif (Supabase Belum Dihubungkan)</h3>
+                    <p class="text-xs text-amber-800 mt-0.5">
+                        Saat ini data disimpan sementara di browser Anda. Masukkan <b>SUPABASE_URL</b> dan <b>SUPABASE_ANON_KEY</b> di bagian atas kode JavaScript agar database tersimpan online & real-time.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero Banner -->
+        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-brand-900 text-white p-6 sm:p-10 mb-8 shadow-lg">
+            <div class="relative z-10 max-w-2xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm border border-white/15 text-xs font-medium text-brand-300 mb-4">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Katalog Pilihan & Promo Spesial</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3 leading-tight">
+                    Temukan Produk Terbaik dalam Satu Tempat
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
+                    Koleksi produk pilihan berkualitas dengan penawaran harga terbaik dari berbagai marketplace resmi. Klik produk untuk langsung menuju halaman pembelian resmi.
+                </p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="#katalog" class="px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm rounded-xl shadow-md shadow-brand-500/25 transition-all inline-flex items-center gap-2">
+                        <span>Jelajahi Katalog</span>
+                        <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                    </a>
+                    <!-- Admin Hero Button (Hidden by default) -->
+                    <button id="admin-hero-settings-btn" onclick="openSettingsModal()" class="hidden px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-medium text-sm rounded-xl backdrop-blur-sm border border-white/10 transition-all items-center gap-2">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span>Pengaturan Toko & Password</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Decorative Elements -->
+            <div class="absolute right-0 bottom-0 opacity-10 pointer-events-none transform translate-x-1/4 translate-y-1/4">
+                <i data-lucide="shopping-bag" class="w-80 h-80"></i>
+            </div>
+        </section>
+
+        <!-- Filter & Sort Controls -->
+        <section id="katalog" class="mb-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <!-- Category Pills -->
+                <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button data-category="Semua" class="category-btn active px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white shadow-sm transition-all shrink-0">
+                        Semua Produk
+                    </button>
+                    <button data-category="Elektronik & Gadget" class="category-btn px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all shrink-0">
+                        Elektronik & Gadget
+                    </button>
+                    <button data-category="Fashion & Aksesoris" class="category-btn px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all shrink-0">
+                        Fashion & Aksesoris
+                    </button>
+                    <button data-category="Rumah Tangga" class="category-btn px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all shrink-0">
+                        Rumah Tangga
+                    </button>
+                    <button data-category="Kesehatan & Kecantikan" class="category-btn px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all shrink-0">
+                        Kesehatan & Kecantikan
+                    </button>
+                    <button data-category="Hobi & Lainnya" class="category-btn px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all shrink-0">
+                        Hobi & Lainnya
+                    </button>
+                </div>
+
+                <!-- Sort & Admin Mode Toggle -->
+                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <label for="sort-select" class="text-xs font-medium text-slate-500">Urutkan:</label>
+                        <select id="sort-select" class="bg-white border border-slate-200 text-slate-700 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                            <option value="newest">Terbaru</option>
+                            <option value="popular">Paling Banyak Diklik</option>
+                            <option value="price-low">Harga Terendah</option>
+                            <option value="price-high">Harga Tertinggi</option>
+                        </select>
+                    </div>
+
+                    <!-- Toggle Edit Mode (Hidden unless Admin is logged in) -->
+                    <button id="toggle-manage-btn" onclick="toggleManageMode()" class="hidden px-3 py-2 rounded-xl text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-all items-center gap-1.5" title="Tampilkan tombol Edit & Hapus pada kartu produk">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Kelola</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats & Active Filter Info -->
+            <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                <p>Menampilkan <span id="product-count" class="font-bold text-slate-800">0</span> produk pilihan</p>
+                <div id="manage-mode-badge" class="hidden items-center gap-1.5 text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full font-medium">
+                    <i data-lucide="edit-3" class="w-3 h-3"></i>
+                    <span>Mode Kelola Aktif (Edit/Hapus tersedia)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Skeleton -->
+        <div id="loading-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm animate-pulse">
+                <div class="w-full aspect-square bg-slate-200 rounded-xl mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div class="h-4 bg-slate-200 rounded w-1/2 mb-4"></div>
+                <div class="h-9 bg-slate-200 rounded-xl w-full"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm animate-pulse">
+                <div class="w-full aspect-square bg-slate-200 rounded-xl mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div class="h-4 bg-slate-200 rounded w-1/2 mb-4"></div>
+                <div class="h-9 bg-slate-200 rounded-xl w-full"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm animate-pulse hidden sm:block">
+                <div class="w-full aspect-square bg-slate-200 rounded-xl mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div class="h-4 bg-slate-200 rounded w-1/2 mb-4"></div>
+                <div class="h-9 bg-slate-200 rounded-xl w-full"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm animate-pulse hidden lg:block">
+                <div class="w-full aspect-square bg-slate-200 rounded-xl mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div class="h-4 bg-slate-200 rounded w-1/2 mb-4"></div>
+                <div class="h-9 bg-slate-200 rounded-xl w-full"></div>
+            </div>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="product-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+            <!-- Product Cards will be dynamically inserted here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-3xl border border-dashed border-slate-300">
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-4">
+                <i data-lucide="package-open" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-1">Belum ada produk ditemukan</h3>
+            <p class="text-sm text-slate-500 max-w-md mb-6">
+                Katalog masih kosong atau tidak ada produk yang sesuai dengan pencarian Anda. Silakan coba kata kunci atau kategori lain.
+            </p>
+            <!-- Admin Empty State Actions (Hidden unless Admin is logged in) -->
+            <div id="admin-empty-actions" class="hidden flex-wrap justify-center gap-3">
+                <button onclick="openProductModal()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-all inline-flex items-center gap-2">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Tambah Produk Pertama</span>
+                </button>
+                <button onclick="seedSampleProducts()" id="seed-btn" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-all inline-flex items-center gap-2">
+                    <i data-lucide="wand-2" class="w-4 h-4"></i>
+                    <span>Isi Contoh Produk</span>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white">
+                        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                    </div>
+                    <span id="footer-store-title" class="font-bold text-slate-900">TokoKurasi</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <p class="text-xs text-slate-500 text-center sm:text-right max-w-lg">
+                        Disclaimer: Website ini menampilkan kurasi produk pilihan. Transaksi pembayaran dilakukan sepenuhnya di platform marketplace resmi masing-masing penjual.
+                    </p>
+                    <!-- Discreet Admin Login Trigger -->
+                    <button id="footer-admin-btn" onclick="openAdminLoginModal()" class="p-2 text-slate-300 hover:text-slate-600 rounded-lg transition-colors shrink-0" title="Akses Admin (Alt + A)">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL: Admin Login -->
+    <div id="admin-login-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen px-4 text-center">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeAdminLoginModal()"></div>
+            <div class="relative inline-block bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:max-w-sm w-full p-6 border border-slate-100">
+                <div class="w-12 h-12 rounded-2xl bg-slate-900 text-brand-400 flex items-center justify-center mx-auto mb-3 shadow-md">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 text-center">Login Panel Admin</h3>
+                <p class="text-xs text-slate-500 text-center mb-5">Masukkan password untuk mengelola produk & pengaturan toko.</p>
+                
+                <form id="admin-login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Password Admin</label>
+                        <input type="password" id="admin-password-input" required placeholder="••••••••" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        <p class="text-[11px] text-slate-400 mt-1.5">Password bawaan: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-mono">admin123</code> (dapat diubah setelah masuk)</p>
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="closeAdminLoginModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-colors">Batal</button>
+                        <button type="submit" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">Masuk</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Add / Edit Product -->
+    <div id="product-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-end sm:items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeProductModal()"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div class="relative inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full border border-slate-100">
+                <div class="bg-white px-5 pt-5 pb-4 sm:p-6">
+                    <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                                <i data-lucide="tag" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-slate-900" id="modal-title">Tambah Produk Affiliate</h3>
+                        </div>
+                        <button onclick="closeProductModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <form id="product-form" class="mt-4 space-y-4">
+                        <input type="hidden" id="prod-id">
+                        
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Produk *</label>
+                            <input type="text" id="prod-name" required placeholder="Contoh: TWS Bluetooth Earbuds Pro ANC" 
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Link Affiliate Tujuan *</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i data-lucide="link" class="w-4 h-4"></i>
+                                </div>
+                                <input type="url" id="prod-link" required placeholder="https://shope.ee/... atau https://tokopedia.link/..." 
+                                    class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1">Pembeli akan langsung diarahkan ke link ini saat menekan tombol Beli.</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Harga Jual (Rp) *</label>
+                                <input type="number" id="prod-price" required min="0" placeholder="149000" 
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Harga Coret (Opsional)</label>
+                                <input type="number" id="prod-original-price" min="0" placeholder="250000" 
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Kategori</label>
+                                <select id="prod-category" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                                    <option value="Elektronik & Gadget">Elektronik & Gadget</option>
+                                    <option value="Fashion & Aksesoris">Fashion & Aksesoris</option>
+                                    <option value="Rumah Tangga">Rumah Tangga</option>
+                                    <option value="Kesehatan & Kecantikan">Kesehatan & Kecantikan</option>
+                                    <option value="Hobi & Lainnya">Hobi & Lainnya</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Platform Sumber</label>
+                                <select id="prod-platform" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                                    <option value="Shopee">Shopee</option>
+                                    <option value="Tokopedia">Tokopedia</option>
+                                    <option value="TikTok Shop">TikTok Shop</option>
+                                    <option value="Lazada">Lazada</option>
+                                    <option value="Blibli">Blibli</option>
+                                    <option value="Amazon">Amazon</option>
+                                    <option value="Official Store">Official Store</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">URL Gambar Produk</label>
+                            <input type="url" id="prod-image" placeholder="https://... (Kosongkan untuk gambar otomatis)" 
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Label Promo / Catatan Singkat</label>
+                            <input type="text" id="prod-badge" placeholder="Contoh: Terlaris, Diskon 50%, Gratis Ongkir" 
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                        </div>
+
+                        <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+                            <button type="button" onclick="closeProductModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-colors">
+                                Batal
+                            </button>
+                            <button type="submit" id="save-prod-btn" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-md shadow-brand-500/20 transition-all inline-flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span>Simpan ke Database</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Store Settings & Password -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen px-4 text-center">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeSettingsModal()"></div>
+            <div class="relative inline-block bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:max-w-md w-full p-6 border border-slate-100">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="text-lg font-bold text-slate-900">Pengaturan Toko & Keamanan</h3>
+                    <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <form id="settings-form" class="mt-4 space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Marketplace / Toko Anda</label>
+                        <input type="text" id="input-store-name" required placeholder="Contoh: TokoKurasi" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Password Admin Baru (Opsional)</label>
+                        <input type="text" id="input-new-password" placeholder="Kosongkan jika tidak ingin mengubah password" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        <p class="text-[11px] text-slate-500 mt-1">Password tersimpan aman di database Supabase Anda.</p>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl">Batal</button>
+                        <button type="submit" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm">Simpan Pengaturan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Delete Confirmation -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen px-4 text-center">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeDeleteModal()"></div>
+            <div class="relative inline-block bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:max-w-sm w-full p-6">
+                <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 text-center mb-1">Hapus Produk Ini?</h3>
+                <p class="text-sm text-slate-500 text-center mb-6">
+                    Produk "<span id="delete-prod-name" class="font-semibold text-slate-700"></span>" akan dihapus permanen dari database.
+                </p>
+                <div class="flex gap-3">
+                    <button onclick="closeDeleteModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-colors">
+                        Batal
+                    </button>
+                    <button id="confirm-delete-btn" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">
+                        Ya, Hapus
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase & Application Logic -->
+    <script>
+        // =========================================================================
+        // KONFIGURASI SUPABASE (GANTI 2 BARIS DI BAWAH INI DENGAN MILIK ANDA)
+        // =========================================================================
+        const SUPABASE_URL = 'ISI_DENGAN_PROJECT_URL_SUPABASE_ANDA';
+        const SUPABASE_ANON_KEY = 'ISI_DENGAN_ANON_PUBLIC_KEY_SUPABASE_ANDA';
+        // =========================================================================
+
+        lucide.createIcons();
+
+        // Cek apakah user sudah mengganti konfigurasi Supabase
+        const isSupabaseConfigured = 
+            SUPABASE_URL && 
+            SUPABASE_ANON_KEY && 
+            SUPABASE_URL.startsWith('https://') && 
+            !SUPABASE_URL.includes('ISI_DENGAN');
+
+        let supabaseClient = null;
+        if (isSupabaseConfigured) {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        // State Aplikasi
+        let productsList = [];
+        let activeCategory = 'Semua';
+        let searchQuery = '';
+        let sortBy = 'newest';
+        let isAdminAuthenticated = false;
+        let isManageMode = false;
+        let productToDeleteId = null;
+        let currentAdminPassword = 'admin123'; // Default password sebelum database dimuat
+
+        // UI Elements
+        const loadingGrid = document.getElementById('loading-grid');
+        const productGrid = document.getElementById('product-grid');
+        const emptyState = document.getElementById('empty-state');
+        const productCountEl = document.getElementById('product-count');
+
+        // Format Mata Uang Rupiah
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(number);
+        }
+
+        // Notifikasi Toast
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-slate-900 text-white' : (type === 'error' ? 'bg-red-600 text-white' : 'bg-amber-600 text-white');
+            const iconName = type === 'success' ? 'check-circle-2' : (type === 'error' ? 'alert-circle' : 'info');
+            
+            toast.className = `${bgColor} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium transform transition-all duration-300 translate-y-4 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0 text-brand-400"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        };
+
+        // Badge Platform
+        function getPlatformBadge(platform) {
+            const styles = {
+                'Shopee': 'bg-orange-50 text-orange-600 border-orange-200',
+                'Tokopedia': 'bg-emerald-50 text-emerald-600 border-emerald-200',
+                'TikTok Shop': 'bg-slate-900 text-white border-slate-800',
+                'Lazada': 'bg-indigo-50 text-indigo-600 border-indigo-200',
+                'Blibli': 'bg-sky-50 text-sky-600 border-sky-200',
+                'Amazon': 'bg-amber-50 text-amber-700 border-amber-200',
+                'Official Store': 'bg-purple-50 text-purple-600 border-purple-200'
+            };
+            const cls = styles[platform] || 'bg-slate-100 text-slate-700 border-slate-200';
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${cls}">${platform}</span>`;
+        }
+
+        // Inisialisasi Aplikasi & Database
+        async function initApp() {
+            if (!isSupabaseConfigured) {
+                // Mode Demo Lokal (LocalStorage) jika Supabase belum diisi
+                document.getElementById('supabase-setup-banner').classList.remove('hidden');
+                document.getElementById('db-status-badge').className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-medium text-amber-700';
+                document.getElementById('db-status-dot').className = 'w-2 h-2 rounded-full bg-amber-500';
+                document.getElementById('db-status-text').textContent = 'Demo Lokal';
+                
+                loadLocalFallback();
+                return;
+            }
+
+            try {
+                // 1. Muat Pengaturan Toko & Password
+                await fetchSettings();
+                // 2. Muat Daftar Produk
+                await fetchProducts();
+                // 3. Aktifkan Real-Time Subscription Supabase
+                setupRealtimeSubscription();
+            } catch (err) {
+                console.error("Supabase init error:", err);
+                showToast('Gagal terhubung ke Supabase. Periksa URL/Key atau SQL Tabel Anda.', 'error');
+                loadingGrid.classList.add('hidden');
+            }
+        }
+
+        // Fallback LocalStorage (Jika belum setup Supabase)
+        function loadLocalFallback() {
+            const savedSettings = JSON.parse(localStorage.getItem('demo_store_settings') || '{}');
+            if (savedSettings.storeName) applyStoreName(savedSettings.storeName);
+            if (savedSettings.adminPassword) currentAdminPassword = savedSettings.adminPassword;
+
+            productsList = JSON.parse(localStorage.getItem('demo_affiliate_products') || '[]');
+            loadingGrid.classList.add('hidden');
+            renderProducts();
+        }
+
+        function saveLocalFallback() {
+            localStorage.setItem('demo_affiliate_products', JSON.stringify(productsList));
+            renderProducts();
+        }
+
+        function applyStoreName(name) {
+            document.getElementById('store-title').textContent = name;
+            document.getElementById('footer-store-title').textContent = name;
+            document.title = `${name} — Affiliate Marketplace`;
+        }
+
+        // Ambil Pengaturan dari Supabase
+        async function fetchSettings() {
+            const { data, error } = await supabaseClient
+                .from('store_settings')
+                .select('*')
+                .eq('id', 1)
+                .single();
+
+            if (error && error.code !== 'PGRST116') {
+                console.error("Error fetching settings:", error);
+                return;
+            }
+
+            if (data) {
+                if (data.store_name) applyStoreName(data.store_name);
+                if (data.admin_password) currentAdminPassword = data.admin_password;
+            }
+        }
+
+        // Ambil Semua Produk dari Supabase
+        async function fetchProducts() {
+            const { data, error } = await supabaseClient
+                .from('affiliate_products')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            loadingGrid.classList.add('hidden');
+
+            if (error) {
+                console.error("Error fetching products:", error);
+                showToast('Gagal memuat produk: ' + error.message, 'error');
+                return;
+            }
+
+            productsList = data || [];
+            renderProducts();
+        }
+
+        // Real-Time Listener Supabase
+        function setupRealtimeSubscription() {
+            supabaseClient
+                .channel('public-marketplace-changes')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'affiliate_products' }, () => {
+                    fetchProducts();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'store_settings' }, () => {
+                    fetchSettings();
+                })
+                .subscribe();
+        }
+
+        // Render Daftar Produk
+        function renderProducts() {
+            let filtered = productsList.filter(item => {
+                const matchCategory = activeCategory === 'Semua' || item.category === activeCategory;
+                const q = searchQuery.toLowerCase().trim();
+                const matchSearch = !q || 
+                    (item.name && item.name.toLowerCase().includes(q)) ||
+                    (item.category && item.category.toLowerCase().includes(q)) ||
+                    (item.platform && item.platform.toLowerCase().includes(q)) ||
+                    (item.badge && item.badge.toLowerCase().includes(q));
+                return matchCategory && matchSearch;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'price-low') return (Number(a.price) || 0) - (Number(b.price) || 0);
+                if (sortBy === 'price-high') return (Number(b.price) || 0) - (Number(a.price) || 0);
+                if (sortBy === 'popular') return (Number(b.clicks) || 0) - (Number(a.clicks) || 0);
+                return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+            });
+
+            productCountEl.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                productGrid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+            productGrid.classList.remove('hidden');
+
+            productGrid.innerHTML = filtered.map(prod => {
+                const hasDiscount = prod.original_price && Number(prod.original_price) > Number(prod.price);
+                const discountPercent = hasDiscount 
+                    ? Math.round(((prod.original_price - prod.price) / prod.original_price) * 100) 
+                    : 0;
+                
+                const fallbackImg = `https://placehold.co/400x400/f1f5f9/475569?text=${encodeURIComponent((prod.name || 'Produk').substring(0, 18))}`;
+                const imageUrl = prod.image_url && prod.image_url.trim() !== '' ? prod.image_url : fallbackImg;
+
+                return `
+                <article class="group bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-brand-500/40 transition-all duration-300 flex flex-col overflow-hidden relative">
+                    
+                    <!-- Manage Controls Overlay (Hanya muncul saat Admin Login & Mode Kelola Aktif) -->
+                    <div class="${(isAdminAuthenticated && isManageMode) ? 'flex' : 'hidden'} absolute top-2.5 right-2.5 z-20 gap-1.5 bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200">
+                        <button onclick="editProduct('${prod.id}')" class="p-1.5 text-slate-600 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors" title="Edit Produk">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="promptDeleteProduct('${prod.id}', '${(prod.name || '').replace(/'/g, "\\'")}')" class="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus Produk">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Product Image Container -->
+                    <div class="relative aspect-square bg-slate-100 overflow-hidden">
+                        <img src="${imageUrl}" alt="${prod.name}" loading="lazy"
+                            onerror="this.onerror=null;this.src='${fallbackImg}';"
+                            class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                        
+                        <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5 items-start">
+                            ${hasDiscount ? `<span class="px-2 py-0.5 rounded-lg bg-rose-500 text-white text-[11px] font-extrabold shadow-sm">-${discountPercent}%</span>` : ''}
+                            ${prod.badge ? `<span class="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-900 text-[10px] font-bold shadow-sm">${prod.badge}</span>` : ''}
+                        </div>
+
+                        <div class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-sm text-white text-[10px] font-medium flex items-center gap-1">
+                            <i data-lucide="flame" class="w-3 h-3 text-orange-400"></i>
+                            <span>${prod.clicks || 0}x dilihat</span>
+                        </div>
+                    </div>
+
+                    <!-- Product Info -->
+                    <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="text-[11px] font-medium text-slate-400 truncate">${prod.category || 'Umum'}</span>
+                                ${getPlatformBadge(prod.platform || 'Official Store')}
+                            </div>
+                            <h3 class="font-semibold text-slate-800 text-sm sm:text-[15px] line-clamp-2 leading-snug mb-2 group-hover:text-brand-700 transition-colors" title="${prod.name}">
+                                ${prod.name}
+                            </h3>
+                        </div>
+
+                        <div class="mt-2 pt-2 border-t border-slate-100">
+                            <div class="mb-3">
+                                ${hasDiscount ? `<div class="text-xs text-slate-400 line-through">${formatRupiah(prod.original_price)}</div>` : '<div class="h-4"></div>'}
+                                <div class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                                    ${formatRupiah(prod.price)}
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                <a href="${prod.affiliate_link}" target="_blank" rel="noopener noreferrer" 
+                                   onclick="trackAffiliateClick('${prod.id}')"
+                                   class="flex-1 py-2.5 px-3 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm shadow-brand-600/20 transition-all flex items-center justify-center gap-1.5">
+                                    <span>Beli Sekarang</span>
+                                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                </a>
+                                <button onclick="copyAffiliateLink('${prod.affiliate_link}')" 
+                                    class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors shrink-0" 
+                                    title="Salin Link Produk">
+                                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons({ root: productGrid });
+        }
+
+        // Hitung Jumlah Klik ke Supabase (RPC atau Update)
+        window.trackAffiliateClick = async function(productId) {
+            const item = productsList.find(p => String(p.id) === String(productId));
+            const nextClicks = (item ? Number(item.clicks || 0) : 0) + 1;
+
+            if (!isSupabaseConfigured) {
+                if (item) item.clicks = nextClicks;
+                saveLocalFallback();
+                return;
+            }
+
+            try {
+                await supabaseClient
+                    .from('affiliate_products')
+                    .update({ clicks: nextClicks })
+                    .eq('id', productId);
+            } catch (e) {
+                console.error("Failed to track click:", e);
+            }
+        };
+
+        // Salin Link Produk
+        window.copyAffiliateLink = function(url) {
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('Tautan produk berhasil disalin!');
+            } catch (err) {
+                showToast('Gagal menyalin tautan.', 'error');
+            }
+            document.body.removeChild(tempInput);
+        };
+
+        // Manajemen Tampilan Admin
+        function updateAdminUI() {
+            const headerControls = document.getElementById('admin-header-controls');
+            const heroSettingsBtn = document.getElementById('admin-hero-settings-btn');
+            const manageBtn = document.getElementById('toggle-manage-btn');
+            const emptyActions = document.getElementById('admin-empty-actions');
+            const footerBtn = document.getElementById('footer-admin-btn');
+
+            if (isAdminAuthenticated) {
+                headerControls.classList.remove('hidden');
+                headerControls.classList.add('flex');
+                heroSettingsBtn.classList.remove('hidden');
+                heroSettingsBtn.classList.add('inline-flex');
+                manageBtn.classList.remove('hidden');
+                manageBtn.classList.add('inline-flex');
+                emptyActions.classList.remove('hidden');
+                emptyActions.classList.add('flex');
+                
+                footerBtn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4 text-emerald-600"></i>`;
+                footerBtn.title = "Admin Aktif";
+            } else {
+                headerControls.classList.add('hidden');
+                headerControls.classList.remove('flex');
+                heroSettingsBtn.classList.add('hidden');
+                heroSettingsBtn.classList.remove('inline-flex');
+                manageBtn.classList.add('hidden');
+                manageBtn.classList.remove('inline-flex');
+                emptyActions.classList.add('hidden');
+                emptyActions.classList.remove('flex');
+                
+                isManageMode = false;
+                document.getElementById('manage-mode-badge').classList.add('hidden');
+                document.getElementById('manage-mode-badge').classList.remove('inline-flex');
+                
+                footerBtn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i>`;
+                footerBtn.title = "Akses Admin";
+            }
+            lucide.createIcons();
+            renderProducts();
+        }
+
+        window.openAdminLoginModal = function() {
+            if (isAdminAuthenticated) {
+                showToast('Anda sudah masuk sebagai Admin.', 'info');
+                return;
+            }
+            document.getElementById('admin-login-form').reset();
+            document.getElementById('admin-login-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('admin-password-input').focus(), 100);
+        };
+
+        window.closeAdminLoginModal = function() {
+            document.getElementById('admin-login-modal').classList.add('hidden');
+        };
+
+        document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inputPass = document.getElementById('admin-password-input').value;
+            if (inputPass === currentAdminPassword) {
+                isAdminAuthenticated = true;
+                closeAdminLoginModal();
+                updateAdminUI();
+                showToast('Berhasil masuk ke Mode Admin!');
+            } else {
+                showToast('Password salah! Silakan coba lagi.', 'error');
+                document.getElementById('admin-password-input').value = '';
+                document.getElementById('admin-password-input').focus();
+            }
+        });
+
+        window.logoutAdmin = function() {
+            isAdminAuthenticated = false;
+            updateAdminUI();
+            showToast('Keluar dari Mode Admin. Tampilan kembali ke mode publik.');
+        };
+
+        // Shortcut Keyboard Alt + A
+        document.addEventListener('keydown', (e) => {
+            if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+                e.preventDefault();
+                if (!isAdminAuthenticated) {
+                    openAdminLoginModal();
+                }
+            }
+        });
+
+        // Toggle Mode Kelola
+        window.toggleManageMode = function() {
+            if (!isAdminAuthenticated) return;
+            isManageMode = !isManageMode;
+            const btn = document.getElementById('toggle-manage-btn');
+            const badge = document.getElementById('manage-mode-badge');
+            
+            if (isManageMode) {
+                btn.classList.remove('bg-white', 'text-slate-700');
+                btn.classList.add('bg-amber-100', 'text-amber-800', 'border-amber-300');
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
+            } else {
+                btn.classList.add('bg-white', 'text-slate-700');
+                btn.classList.remove('bg-amber-100', 'text-amber-800', 'border-amber-300');
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+            renderProducts();
+        };
+
+        // Modal Tambah & Edit Produk
+        window.openProductModal = function() {
+            if (!isAdminAuthenticated) return;
+            document.getElementById('product-form').reset();
+            document.getElementById('prod-id').value = '';
+            document.getElementById('modal-title').textContent = 'Tambah Produk Affiliate';
+            document.getElementById('product-modal').classList.remove('hidden');
+        };
+
+        window.closeProductModal = function() {
+            document.getElementById('product-modal').classList.add('hidden');
+        };
+
+        window.editProduct = function(id) {
+            if (!isAdminAuthenticated) return;
+            const prod = productsList.find(p => String(p.id) === String(id));
+            if (!prod) return;
+
+            document.getElementById('prod-id').value = prod.id;
+            document.getElementById('prod-name').value = prod.name || '';
+            document.getElementById('prod-link').value = prod.affiliate_link || '';
+            document.getElementById('prod-price').value = prod.price || '';
+            document.getElementById('prod-original-price').value = prod.original_price || '';
+            document.getElementById('prod-category').value = prod.category || 'Elektronik & Gadget';
+            document.getElementById('prod-platform').value = prod.platform || 'Shopee';
+            document.getElementById('prod-image').value = prod.image_url || '';
+            document.getElementById('prod-badge').value = prod.badge || '';
+
+            document.getElementById('modal-title').textContent = 'Edit Produk Affiliate';
+            document.getElementById('product-modal').classList.remove('hidden');
+        };
+
+        // Simpan Produk ke Supabase
+        document.getElementById('product-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isAdminAuthenticated) return;
+
+            const saveBtn = document.getElementById('save-prod-btn');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = `<span>Menyimpan...</span>`;
+
+            const id = document.getElementById('prod-id').value;
+            const productData = {
+                name: document.getElementById('prod-name').value.trim(),
+                affiliate_link: document.getElementById('prod-link').value.trim(),
+                price: Number(document.getElementById('prod-price').value),
+                original_price: document.getElementById('prod-original-price').value ? Number(document.getElementById('prod-original-price').value) : null,
+                category: document.getElementById('prod-category').value,
+                platform: document.getElementById('prod-platform').value,
+                image_url: document.getElementById('prod-image').value.trim(),
+                badge: document.getElementById('prod-badge').value.trim()
+            };
+
+            try {
+                if (!isSupabaseConfigured) {
+                    if (id) {
+                        const idx = productsList.findIndex(p => String(p.id) === String(id));
+                        if (idx !== -1) productsList[idx] = { ...productsList[idx], ...productData };
+                    } else {
+                        productsList.unshift({ id: Date.now().toString(), ...productData, clicks: 0, created_at: new Date().toISOString() });
+                    }
+                    saveLocalFallback();
+                    showToast('Produk tersimpan di mode demo lokal!');
+                    closeProductModal();
+                    return;
+                }
+
+                if (id) {
+                    const { error } = await supabaseClient
+                        .from('affiliate_products')
+                        .update(productData)
+                        .eq('id', id);
+                    if (error) throw error;
+                    showToast('Perubahan produk tersimpan real-time!');
+                } else {
+                    productData.clicks = 0;
+                    const { error } = await supabaseClient
+                        .from('affiliate_products')
+                        .insert([productData]);
+                    if (error) throw error;
+                    showToast('Produk baru berhasil ditambahkan ke Supabase!');
+                }
+                closeProductModal();
+                await fetchProducts();
+            } catch (err) {
+                console.error("Error saving product:", err);
+                showToast('Gagal menyimpan: ' + err.message, 'error');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Simpan ke Database</span>`;
+                lucide.createIcons({ root: saveBtn });
+            }
+        });
+
+        // Hapus Produk
+        window.promptDeleteProduct = function(id, name) {
+            if (!isAdminAuthenticated) return;
+            productToDeleteId = id;
+            document.getElementById('delete-prod-name').textContent = name;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        };
+
+        window.closeDeleteModal = function() {
+            productToDeleteId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        };
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+            if (!isAdminAuthenticated || !productToDeleteId) return;
+            try {
+                if (!isSupabaseConfigured) {
+                    productsList = productsList.filter(p => String(p.id) !== String(productToDeleteId));
+                    saveLocalFallback();
+                    showToast('Produk dihapus (mode lokal).');
+                    closeDeleteModal();
+                    return;
+                }
+
+                const { error } = await supabaseClient
+                    .from('affiliate_products')
+                    .delete()
+                    .eq('id', productToDeleteId);
+                if (error) throw error;
+
+                showToast('Produk berhasil dihapus dari Supabase.');
+                closeDeleteModal();
+                await fetchProducts();
+            } catch (err) {
+                console.error("Error deleting product:", err);
+                showToast('Gagal menghapus: ' + err.message, 'error');
+            }
+        });
+
+        // Pengaturan Toko & Password
+        window.openSettingsModal = function() {
+            if (!isAdminAuthenticated) return;
+            const currentName = document.getElementById('store-title').textContent;
+            document.getElementById('input-store-name').value = currentName;
+            document.getElementById('input-new-password').value = '';
+            document.getElementById('settings-modal').classList.remove('hidden');
+        };
+
+        window.closeSettingsModal = function() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        };
+
+        document.getElementById('settings-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isAdminAuthenticated) return;
+            const newName = document.getElementById('input-store-name').value.trim();
+            const newPass = document.getElementById('input-new-password').value.trim();
+            if (!newName) return;
+
+            const finalPassword = newPass.length > 0 ? newPass : currentAdminPassword;
+
+            try {
+                if (!isSupabaseConfigured) {
+                    applyStoreName(newName);
+                    currentAdminPassword = finalPassword;
+                    localStorage.setItem('demo_store_settings', JSON.stringify({ storeName: newName, adminPassword: finalPassword }));
+                    showToast('Pengaturan disimpan (mode lokal)!');
+                    closeSettingsModal();
+                    return;
+                }
+
+                const { error } = await supabaseClient
+                    .from('store_settings')
+                    .upsert({
+                        id: 1,
+                        store_name: newName,
+                        admin_password: finalPassword
+                    });
+                if (error) throw error;
+
+                applyStoreName(newName);
+                currentAdminPassword = finalPassword;
+                showToast(newPass ? 'Nama toko & password admin diperbarui!' : 'Nama toko diperbarui!');
+                closeSettingsModal();
+            } catch (err) {
+                console.error("Error saving settings:", err);
+                showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+            }
+        });
+
+        // Isi Contoh Produk Otomatis
+        window.seedSampleProducts = async function() {
+            if (!isAdminAuthenticated) return;
+            const btn = document.getElementById('seed-btn');
+            btn.disabled = true;
+            btn.textContent = 'Menambahkan...';
+
+            const samples = [
+                {
+                    name: 'Soundcore R50i NC Wireless Earbuds Active Noise Cancelling',
+                    affiliate_link: 'https://shopee.co.id',
+                    price: 195000,
+                    original_price: 399000,
+                    category: 'Elektronik & Gadget',
+                    platform: 'Shopee',
+                    image_url: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=600&q=80',
+                    badge: 'Terlaris #1',
+                    clicks: 42
+                },
+                {
+                    name: 'Lampu Meja Belajar LED Minimalis Touch Dimmer USB Rechargeable',
+                    affiliate_link: 'https://www.tokopedia.com',
+                    price: 89000,
+                    original_price: 145000,
+                    category: 'Rumah Tangga',
+                    platform: 'Tokopedia',
+                    image_url: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=600&q=80',
+                    badge: 'Diskon 38%',
+                    clicks: 19
+                },
+                {
+                    name: 'Tas Ransel Laptop Waterproof Minimalist Daily Backpack',
+                    affiliate_link: 'https://www.tiktok.com',
+                    price: 165000,
+                    original_price: 280000,
+                    category: 'Fashion & Aksesoris',
+                    platform: 'TikTok Shop',
+                    image_url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80',
+                    badge: 'Gratis Ongkir',
+                    clicks: 27
+                },
+                {
+                    name: 'Serum Niacinamide 10% + Zinc Brightening & Barrier Repair 30ml',
+                    affiliate_link: 'https://www.lazada.co.id',
+                    price: 74500,
+                    original_price: 120000,
+                    category: 'Kesehatan & Kecantikan',
+                    platform: 'Lazada',
+                    image_url: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=600&q=80',
+                    badge: 'Viral Review',
+                    clicks: 35
+                }
+            ];
+
+            try {
+                if (!isSupabaseConfigured) {
+                    const mapped = samples.map((s, idx) => ({ ...s, id: String(Date.now() + idx), created_at: new Date().toISOString() }));
+                    productsList = [...mapped, ...productsList];
+                    saveLocalFallback();
+                    showToast('4 contoh produk dimuat (mode lokal)!');
+                    return;
+                }
+
+                const { error } = await supabaseClient
+                    .from('affiliate_products')
+                    .insert(samples);
+                if (error) throw error;
+
+                showToast('4 contoh produk berhasil disimpan ke Supabase!');
+                await fetchProducts();
+            } catch (err) {
+                console.error("Error seeding products:", err);
+                showToast('Gagal memuat contoh: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="wand-2" class="w-4 h-4"></i><span>Isi Contoh Produk</span>`;
+                lucide.createIcons({ root: btn });
+            }
+        };
+
+        // Filter Kategori
+        document.querySelectorAll('.category-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.category-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-slate-900', 'text-white', 'font-semibold', 'shadow-sm');
+                    b.classList.add('bg-white', 'text-slate-600', 'font-medium', 'border', 'border-slate-200');
+                });
+                btn.classList.add('active', 'bg-slate-900', 'text-white', 'font-semibold', 'shadow-sm');
+                btn.classList.remove('bg-white', 'text-slate-600', 'font-medium', 'border', 'border-slate-200');
+                
+                activeCategory = btn.getAttribute('data-category');
+                renderProducts();
+            });
+        });
+
+        // Pencarian
+        const searchInput = document.getElementById('search-input');
+        const searchInputMobile = document.getElementById('search-input-mobile');
+        const clearSearchBtn = document.getElementById('clear-search');
+
+        function handleSearch(val) {
+            searchQuery = val;
+            searchInput.value = val;
+            searchInputMobile.value = val;
+            if (val.length > 0) {
+                clearSearchBtn.classList.remove('hidden');
+            } else {
+                clearSearchBtn.classList.add('hidden');
+            }
+            renderProducts();
+        }
+
+        searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+        searchInputMobile.addEventListener('input', (e) => handleSearch(e.target.value));
+
+        window.clearSearch = function() {
+            handleSearch('');
+        };
+
+        window.resetFilters = function() {
+            clearSearch();
+            document.querySelector('.category-btn[data-category="Semua"]').click();
+        };
+
+        document.getElementById('sort-select').addEventListener('change', (e) => {
+            sortBy = e.target.value;
+            renderProducts();
+        });
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
